@@ -43,11 +43,68 @@ def find_all_occurrences(data, pattern):
     return positions
 
 
+def find_jpg_end(data, start_offset):
+    """
+    JPG의 세그먼트 구조를 차례로 따라가 진짜 끝(FF D9)의 다음 위치를 반환하는 함수.
+
+    JPG 안에는 썸네일(작은 미리보기 JPG)이 통째로 들어 있을 수 있고, 썸네일도 FF D9로 끝난다.
+    그래서 처음 나오는 FF D9를 끝으로 보면 원본이 썸네일 끝에서 잘린다.
+    썸네일은 APP1(FF E1) 같은 세그먼트 안에 있으므로, 세그먼트를 길이만큼 건너뛰면 피할 수 있다.
+
+    구조가 깨져 있으면 깨진 위치 뒤에서 처음 나오는 FF D9를 끝으로 본다.
+    """
+    pos = start_offset + 2  # SOI(FF D8) 다음부터 시작
+
+    while pos + 2 <= len(data) and data[pos] == 0xFF:
+        marker = data[pos + 1]
+
+        if marker == 0xFF:  # 마커 앞을 채우는 FF는 건너뛴다
+            pos += 1
+            continue
+        if marker == 0xD9:  # EOI: 이미지 끝
+            return pos + 2
+        if marker == 0x01 or 0xD0 <= marker <= 0xD7:  # 길이 필드가 없는 마커
+            pos += 2
+            continue
+        if marker in (0x00, 0xD8):  # 이 자리에 올 수 없는 값이면 구조가 깨진 것
+            break
+
+        # 나머지 세그먼트: 마커(2) + 길이(2, 빅 엔디언, 길이 필드 자신 포함) + 내용
+        length = int.from_bytes(data[pos + 2:pos + 4], "big")
+        if length < 2 or pos + 2 + length > len(data):
+            break
+        pos += 2 + length
+
+        if marker == 0xDA:  # SOS: 뒤에 길이가 적혀 있지 않은 압축 데이터가 이어진다
+            pos = skip_jpg_scan_data(data, pos)
+
+    end_idx = data.find(b"\xFF\xD9", pos)
+    return None if end_idx == -1 else end_idx + 2
+
+
+def skip_jpg_scan_data(data, pos):
+    """
+    SOS 뒤의 압축 데이터를 건너뛰고 다음 마커의 위치를 반환하는 함수.
+    압축 데이터 안의 FF 00(값 FF를 뜻함)과 FF D0~D7(재시작 마커)은 끝이 아니므로 지나간다.
+    """
+    while True:
+        pos = data.find(b"\xFF", pos)
+        if pos == -1 or pos + 1 >= len(data):
+            return len(data)
+        if data[pos + 1] == 0x00 or 0xD0 <= data[pos + 1] <= 0xD7:
+            pos += 2
+            continue
+        return pos
+
+
 def find_file_end(data, start_offset, file_type, signatures):
     """
     파일 시작 위치 이후에서 파일 형식에 맞는 종료 시그니처를 찾아
     파일의 끝 위치를 반환하는 함수.
     """
+    if file_type == "jpg":
+        return find_jpg_end(data, start_offset)
+
     end_sig = signatures[file_type]["end"]
     search_start = start_offset + len(signatures[file_type]["start"])
     end_idx = data.find(end_sig, search_start)
