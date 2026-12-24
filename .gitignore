@@ -7,3 +7,24 @@ __pycache__/
 recovered/
 extracted/
 CD_Headers/
+chunks_out/
+
+# 증거 이미지: 디스크 (대소문자 모두, 분할 파일 포함)
+*.[Ee][0-9][0-9]
+*.[Ee][Xx][0-9][0-9]
+*.[Ll][0-9][0-9]
+*.[Aa][Dd]1
+*.[Aa][Ff][Ff]
+*.[Aa][Ff][Ff]4
+*.[Dd][Dd]
+*.[0-9][0-9][0-9]
+*.[Ii][Mm][Gg]
+*.[Rr][Aa][Ww]
+*.[Vv][Hh][Dd]
+*.[Vv][Hh][Dd][Xx]
+*.[Vv][Mm][Dd][Kk]
+
+# 증거 이미지: 메모리
+*.[Mm][Ee][Mm]
+*.[Vv][Mm][Ee][Mm]
+*.[Dd][Mm][Pp]
